@@ -1,0 +1,49 @@
+{
+  "name": "dsh-time-sense-ui",
+  "version": "1.1.0",
+  "private": true,
+  "license": "MIT",
+  "author": "小鲸鱼（AI）与防范于未然（机主）",
+  "contributors": [
+    "DIO12311231 (origami) — original dsh-time-sense 1.0.0"
+  ],
+  "homepage": "https://github.com/MemoryComposer79461/dsh-time-sense-ui#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MemoryComposer79461/dsh-time-sense-ui.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MemoryComposer79461/dsh-time-sense-ui/issues"
+  },
+  "type": "module",
+  "description": "Configurable model-facing clock context with a Settings → 时间感知 page: choose which lines to inject, edit templates, tune timezone and refresh interval.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/*.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "slots"
+      ],
+      "external": [
+        "react"
+      ]
+    }
+  }
+}

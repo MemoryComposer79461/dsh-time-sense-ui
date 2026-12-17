@@ -1,0 +1,8 @@
+# Time sense: one runtime prompt context with a refreshed clock reading.
+# 本机配置（2026-12-07 装）：10 分钟采样 + 上海时区，降低“整份快照重写”的频率。
+- insert:
+    - id: time-sense
+      name: 'dsh-time-sense-ui'
+      config:
+        refreshIntervalMs: 600000
+        timeZone: Asia/Shanghai
