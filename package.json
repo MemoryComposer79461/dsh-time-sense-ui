@@ -1,6 +1,6 @@
 {
   "name": "dsh-time-sense-ui",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "license": "MIT",
   "author": "小鲸鱼（AI）与防范于未然（机主）",
@@ -16,7 +16,7 @@
     "url": "https://github.com/MemoryComposer79461/dsh-time-sense-ui/issues"
   },
   "type": "module",
-  "description": "Configurable model-facing clock context with a Settings → 时间感知 page: choose which lines to inject, edit templates, tune timezone and refresh interval.",
+  "description": "Configurable, context-lean clock context for DeepSeek Harness (DSH): minimal one-line time by default, a conditional idle note, and Settings → 时间感知 presets, templates, precision, time zone, and refresh interval.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -30,7 +30,9 @@
     "cordis.patch.yml",
     "locale/*.json",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE.md"
   ],
   "dsh": {
     "bundle": {

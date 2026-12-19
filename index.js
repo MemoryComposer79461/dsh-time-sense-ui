@@ -11,8 +11,8 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
   CONTEXT_NAME, CONTEXT_ORDER, SETTINGS_VERSION,
-  applyEvent, baselineSettings, effectiveZone, initialState, normalizeSettings, renderReading,
-  TEMPLATE_FIELDS, MAX_REFRESH_INTERVAL_MS,
+  applyEvent, applyPreset, baselineSettings, effectiveZone, initialState, normalizeSettings, renderReading,
+  PRESETS, TEMPLATE_FIELDS, MAX_REFRESH_INTERVAL_MS,
 } from './lib/clock.js'
 
 export const name = 'time-sense'
@@ -29,8 +29,38 @@ function loadSettings(path, baseline) {
   if (!existsSync(path)) return { settings: baseline, notice: '' }
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8'))
-    const candidate = raw && typeof raw === 'object' && raw.settings && typeof raw.settings === 'object' ? raw.settings : raw
-    const checked = normalizeSettings(candidate, baseline)
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { settings: baseline, notice: 'settings ignored: root must be a JSON object' }
+    }
+    const version = Number.isInteger(raw.version) ? raw.version : 1
+    const candidate = Object.hasOwn(raw, 'settings') ? raw.settings : raw
+    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      return { settings: baseline, notice: 'settings ignored: settings must be a JSON object' }
+    }
+    // Missing preset is only legitimate in a 1.1.0 (or older) file. A v2 file without a known
+    // preset is treated as a partial/default patch, or rejected by validation if the name is bad.
+    const legacy = version < SETTINGS_VERSION
+    let checked
+    if (legacy && candidate && typeof candidate === 'object') {
+      // 1.1.0 stored the whole old default shape too. If every content field still equals
+      // that old default, treat it as an untouched 1.1 save and adopt the new minimal default,
+      // while preserving the owner's enabled/timezone/refresh choices. If the owner edited any
+      // content field, keep all of it as `custom` over the original full wording.
+      const oldFull = applyPreset('full', baseline)
+      const contentKeys = ['timePrecision', 'showHeader', 'headerTemplate', 'showConversationAge', 'conversationAgeTemplate', 'showLatestUser', 'latestUserTemplate', 'showIdleBefore', 'idleBeforeTemplate', 'idleThresholdMinutes', 'customNote']
+      // v1 files had no timePrecision or threshold; full-second/always equivalent.
+      const normalizedOldShape = { ...candidate, timePrecision: candidate.timePrecision ?? 'second', idleThresholdMinutes: candidate.idleThresholdMinutes ?? 0 }
+      const oldContentStillDefault = contentKeys.every((key) => normalizedOldShape[key] === oldFull[key])
+      if (oldContentStillDefault) {
+        const carry = { preset: 'minimal' }
+        for (const key of ['enabled', 'timeZone', 'refreshIntervalMs']) if (candidate[key] !== undefined) carry[key] = candidate[key]
+        checked = normalizeSettings(carry, baseline)
+      } else {
+        checked = normalizeSettings({ ...candidate, preset: 'custom' }, oldFull)
+      }
+    } else {
+      checked = normalizeSettings(candidate, baseline)
+    }
     if (checked.errors.length > 0) return { settings: baseline, notice: `settings ignored: ${checked.errors.join(' ')}` }
     return { settings: checked.value, notice: '' }
   } catch (error) {
@@ -134,6 +164,8 @@ export async function apply(ctx, config = {}) {
               ok: true,
               settings: current,
               defaults: baseline,
+              presets: PRESETS,
+              settingsVersion: SETTINGS_VERSION,
               fields: TEMPLATE_FIELDS,
               maxRefreshIntervalMs: MAX_REFRESH_INTERVAL_MS,
               effectiveZone: effectiveZone(current.timeZone),
@@ -158,11 +190,13 @@ export async function apply(ctx, config = {}) {
           }
           saveSettings(path, checked.value)
           current = checked.value
-          ctx.logger?.info?.(`time-sense: settings saved (enabled=${current.enabled}, zone=${effectiveZone(current.timeZone)}, refreshIntervalMs=${current.refreshIntervalMs})`)
+          ctx.logger?.info?.(`time-sense: settings saved (preset=${current.preset}, precision=${current.timePrecision}, enabled=${current.enabled}, zone=${effectiveZone(current.timeZone)}, refreshIntervalMs=${current.refreshIntervalMs})`)
           reply(res, 200, {
             ok: true,
             settings: current,
             defaults: baseline,
+            presets: PRESETS,
+            settingsVersion: SETTINGS_VERSION,
             effectiveZone: effectiveZone(current.timeZone),
             persisted: true,
             message: '已保存；新的采样对后续模型请求生效。',
@@ -177,6 +211,6 @@ export async function apply(ctx, config = {}) {
 
   ctx.logger?.info?.(
     `time-sense: clock context active (zone ${effectiveZone(current.timeZone)}, `
-    + `minimum sample gap ${current.refreshIntervalMs} ms, enabled=${current.enabled}, settings=${existsSync(path) ? path : 'patch defaults'})`,
+    + `minimum sample gap ${current.refreshIntervalMs} ms, preset=${current.preset}, precision=${current.timePrecision}, enabled=${current.enabled}, settings=${existsSync(path) ? path : 'patch defaults'})`,
   )
 }

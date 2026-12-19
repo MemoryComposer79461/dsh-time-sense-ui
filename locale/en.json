@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Time sense (configurable)",
-    "description": "Adds clock context to model requests: sample time, conversation age, latest user-message time, and idle time before it. This update adds Settings → 时间感知 with a master switch, per-line toggles and templates, a custom note, IANA time zone, and refresh interval. Changes are saved locally and apply to subsequent requests."
+    "description": "Token-lean clock context: by default one compact minute-precision current-time line, plus an idle note only when the gap clears a threshold. Settings → 时间感知 offers minimal/standard/full-original/custom presets, per-line templates, threshold, precision, IANA time zone, and refresh interval."
   }
 }

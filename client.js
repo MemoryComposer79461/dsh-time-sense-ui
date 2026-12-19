@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const inject = ['slots']
     const API = '/dsh-time-sense/settings'
+    const PRESET_LABELS = { minimal: '极简（推荐）', standard: '标准', full: '完整（原版）', custom: '自定义' }
 
     const S = {
       wrap: {
@@ -107,6 +108,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const [saved, setSaved] = useState(null)
       const [draft, setDraft] = useState(null)
+      const [presets, setPresets] = useState({})
       const [effectiveZone, setEffectiveZone] = useState('')
       const [persisted, setPersisted] = useState(false)
       const [saving, setSaving] = useState(false)
@@ -115,6 +117,7 @@ window.__ModuleLoader__.load({
       const accept = (body) => {
         setSaved(body.settings)
         setDraft(body.settings)
+        setPresets(body.presets || {})
         setEffectiveZone(body.effectiveZone || '')
         setPersisted(!!body.persisted)
         setError('')
@@ -138,9 +141,22 @@ window.__ModuleLoader__.load({
 
       useEffect(() => { load() }, [])
 
-      const update = (key, value) => {
-        setDraft((old) => ({ ...old, [key]: value }))
+      const update = (key, value, content = false) => {
+        setDraft((old) => ({ ...old, [key]: value, ...(content ? { preset: 'custom' } : {}) }))
         setMessage(null)
+      }
+
+      const choosePreset = (name) => {
+        if (!draft || saving) return
+        if (name === 'custom') {
+          setDraft((old) => ({ ...old, preset: 'custom' }))
+          setMessage({ kind: 'info', text: '自定义：可以继续手动修改下面的内容与阈值。' })
+          return
+        }
+        const preset = presets[name]
+        if (!preset) return
+        setDraft((old) => ({ ...old, ...preset, preset: name }))
+        setMessage({ kind: 'info', text: `已填入「${PRESET_LABELS[name]}」预设，尚未保存。` })
       }
 
       const save = async () => {
@@ -182,7 +198,18 @@ window.__ModuleLoader__.load({
         h('div', { style: S.hero },
           h('h2', { style: S.title }, '时间感知'),
           h('p', { style: S.desc }, '控制每轮模型请求里注入的时钟上下文：保留哪些行、每行怎么写、用哪个时区、多久重新采样。只影响模型看到的运行时文本，不会修改聊天记录或把设置页内容发到会话里。'),
-          h('div', { style: S.status }, `当前生效：${saved.enabled ? '已启用' : '已停用'} · 时区 ${effectiveZone} · 刷新间隔 ${saved.refreshIntervalMs / 1000} 秒 · ${persisted ? '已保存到本机设置' : '尚未保存，正在使用插件默认值'}`),
+          h('div', { style: S.status }, `当前生效：${saved.enabled ? '已启用' : '已停用'} · ${PRESET_LABELS[saved.preset] || saved.preset} · 时间精度 ${saved.timePrecision === 'minute' ? '分钟' : '秒'} · 时区 ${effectiveZone} · 刷新间隔 ${saved.refreshIntervalMs / 1000} 秒 · ${persisted ? '已保存到本机设置' : '尚未保存，正在使用插件默认值'}`),
+        ),
+        h('div', { style: S.card },
+          h('div', { style: S.h }, '预设模式'),
+          h('div', { style: S.dim }, '默认是「极简」：平时只显示一行当前时间（分钟精度）；只有距离上一条用户消息之前已闲置达到阈值时，才追加一行提示。「完整（原版）」逐字保留 1.0.0 的英文四行与秒级精度。'),
+          h('div', { style: S.row }, ['minimal', 'standard', 'full', 'custom'].map((name) =>
+            h('button', {
+              key: name, style: S.btn(draft.preset === name), disabled: saving,
+              onClick: () => choosePreset(name),
+            }, PRESET_LABELS[name]),
+          )),
+          h('div', { style: S.tiny }, `当前草稿：${PRESET_LABELS[draft.preset] || draft.preset}。手动改开关、模板、精度或阈值会自动切换到「自定义」；可在保存前改回预设。`),
         ),
         h('div', { style: S.card },
           h('div', { style: S.h }, '总开关'),
@@ -192,15 +219,22 @@ window.__ModuleLoader__.load({
           h('div', { style: S.h }, '每一轮注入哪些内容'),
           h('div', { style: S.dim }, '下面每一项独立控制；模板留空或关掉对应开关就不输出该行。'),
           h('div', { style: { marginTop: 6 } },
-            h(Check, { checked: draft.showHeader, onChange: (value) => update('showHeader', value), label: '① 首行：采样时间、时区与 UTC 偏移', disabled }),
-            h(TextArea, { label: '首行模板', value: draft.headerTemplate, onChange: (value) => update('headerTemplate', value), rows: 2, disabled }),
-            h(Check, { checked: draft.showConversationAge, onChange: (value) => update('showConversationAge', value), label: '② 对话年龄（从首条用户消息或会话创建算起）', disabled }),
-            h(TextArea, { label: '对话年龄模板', value: draft.conversationAgeTemplate, onChange: (value) => update('conversationAgeTemplate', value), rows: 2, disabled }),
-            h(Check, { checked: draft.showLatestUser, onChange: (value) => update('showLatestUser', value), label: '③ 最近一条用户消息的时间，以及采样时已过去多久', disabled }),
-            h(TextArea, { label: '最近用户消息模板', value: draft.latestUserTemplate, onChange: (value) => update('latestUserTemplate', value), rows: 2, disabled }),
-            h(Check, { checked: draft.showIdleBefore, onChange: (value) => update('showIdleBefore', value), label: '④ 在最近用户消息之前，会话闲置了多久', hint: '只有存在“上一条用户消息之前”的活动记录时才输出这一行。', disabled }),
-            h(TextArea, { label: '闲置时间模板', value: draft.idleBeforeTemplate, onChange: (value) => update('idleBeforeTemplate', value), rows: 2, disabled }),
-            h(TextArea, { label: '附加说明（可选）', hint: '每次启用注入时追加在末尾；可以写字，也可以引用占位符。', value: draft.customNote, onChange: (value) => update('customNote', value), rows: 3, disabled, placeholder: '例：现在是 {clock}，请据此时刻调整问候语。' }),
+            h(Check, { checked: draft.showHeader, onChange: (value) => update('showHeader', value, true), label: '① 首行：采样时间、时区与 UTC 偏移', disabled }),
+            h(TextArea, { label: '首行模板', value: draft.headerTemplate, onChange: (value) => update('headerTemplate', value, true), rows: 2, disabled }),
+            h(Check, { checked: draft.showConversationAge, onChange: (value) => update('showConversationAge', value, true), label: '② 对话年龄（从首条用户消息或会话创建算起）', disabled }),
+            h(TextArea, { label: '对话年龄模板', value: draft.conversationAgeTemplate, onChange: (value) => update('conversationAgeTemplate', value, true), rows: 2, disabled }),
+            h(Check, { checked: draft.showLatestUser, onChange: (value) => update('showLatestUser', value, true), label: '③ 最近一条用户消息的时间，以及采样时已过去多久', disabled }),
+            h(TextArea, { label: '最近用户消息模板', value: draft.latestUserTemplate, onChange: (value) => update('latestUserTemplate', value, true), rows: 2, disabled }),
+            h(Check, { checked: draft.showIdleBefore, onChange: (value) => update('showIdleBefore', value, true), label: '④ 在最近用户消息之前，会话闲置了多久', hint: '只有存在“上一条用户消息之前”的活动记录，并且闲置时长达到下面的阈值时才输出。', disabled }),
+            h(TextArea, { label: '闲置时间模板', value: draft.idleBeforeTemplate, onChange: (value) => update('idleBeforeTemplate', value, true), rows: 2, disabled }),
+            h('label', { style: S.label }, '闲置提示阈值（分钟）'),
+            h('input', {
+              style: { ...S.input, maxWidth: 220 }, type: 'number', min: 0, max: 525600, step: 1,
+              value: draft.idleThresholdMinutes, disabled,
+              onChange: (event) => update('idleThresholdMinutes', Math.max(0, Math.min(525600, Math.round(Number(event.target.value) || 0))), true),
+            }),
+            h('div', { style: S.tiny }, '0 = 总是提示（完整原版）；极简默认 30 分钟，标准默认 15 分钟。阈值只决定是否输出这一行，不改变已有的时长数值。'),
+            h(TextArea, { label: '附加说明（可选）', hint: '每次启用注入时追加在末尾；可以写字，也可以引用占位符。', value: draft.customNote, onChange: (value) => update('customNote', value, true), rows: 3, disabled, placeholder: '例：现在是 {clock}，请据此时刻调整问候语。' }),
             h('div', { style: { ...S.tiny, marginTop: 10 } }, '可用占位符（原样保留未知占位符，便于发现拼写）：'),
             h('div', { style: { ...S.code, marginTop: 3 } }, ['time', 'date', 'clock', 'zone', 'offset', 'conversation_age', 'conversation_origin', 'conversation_started_at', 'latest_user_at', 'since_latest_user', 'idle_before_latest_user', 'previous_activity_at'].map((x) => `{${x}}`).join('  ')),
           ),
@@ -228,6 +262,17 @@ window.__ModuleLoader__.load({
                 },
               }),
               h('div', { style: S.tiny }, '0 = 每次请求组装都重新采样；默认 600 秒。出现新的用户消息时不受此缓存间隔限制，立即重新采样。'),
+            ),
+            h('div', null,
+              h('label', { style: S.label }, '时间精度'),
+              h('select', {
+                style: S.input, value: draft.timePrecision, disabled,
+                onChange: (event) => update('timePrecision', event.target.value, true),
+              },
+                h('option', { value: 'minute' }, '分钟（极简推荐，更省上下文）'),
+                h('option', { value: 'second' }, '秒（原版完整精度）'),
+              ),
+              h('div', { style: S.tiny }, '分钟精度下，时间与时长都不输出秒；不足一分钟的时长显示 <1m。同一分钟内的重复采样文本相同，可减少重复快照。'),
             ),
           ),
         ),
