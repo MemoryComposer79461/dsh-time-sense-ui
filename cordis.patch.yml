@@ -1,0 +1,7 @@
+# Time sense: one runtime prompt context with a refreshed clock reading.
+# Sample at most once every 10 minutes; omit timeZone to follow the host's zone.
+- insert:
+    - id: time-sense
+      name: 'dsh-time-sense-ui'
+      config:
+        refreshIntervalMs: 600000

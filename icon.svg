@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <path d="M10.5 7.5H25.5" stroke="url(#time-sense-hourglass)" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M10.5 28.5H25.5" stroke="url(#time-sense-hourglass)" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M12.5 7.5C12.5 12.1 15.3 14.8 18 18C15.3 21.2 12.5 23.9 12.5 28.5" stroke="url(#time-sense-hourglass)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M23.5 7.5C23.5 12.1 20.7 14.8 18 18C20.7 21.2 23.5 23.9 23.5 28.5" stroke="url(#time-sense-hourglass)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14.8 10.1H21.2L18 14.7Z" fill="url(#time-sense-hourglass)"/>
+  <path d="M18 18V24" stroke="#4A65E8" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M13.8 26.5C15.1 23.7 16.6 22.3 18 22.3C19.4 22.3 20.9 23.7 22.2 26.5Z" fill="url(#time-sense-hourglass)"/>
+  <defs>
+    <linearGradient id="time-sense-hourglass" x1="11" y1="8" x2="25" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7AC2FF"/>
+      <stop offset="1" stop-color="#4A65E8"/>
+    </linearGradient>
+  </defs>
+</svg>

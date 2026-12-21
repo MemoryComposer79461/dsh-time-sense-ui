@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Time sense (configurable)",
+    "description": "Token-lean clock context: by default one compact minute-precision current-time line, plus an idle note only when the gap clears a threshold. Settings → 时间感知 offers minimal/standard/full-original/custom presets, per-item turn cadence, per-line templates, threshold, precision, IANA time zone, and refresh interval."
+  }
+}

@@ -1,0 +1,19 @@
+# dependencies / generated
+node_modules/
+pnpm-lock.yaml
+*.log
+*.tmp
+test-home*/
+
+# editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# local plugin settings or secrets (never commit)
+time-sense-ui.json
+time-sense-ui.json.bak
+*.local.json
+.env
+.env.*
