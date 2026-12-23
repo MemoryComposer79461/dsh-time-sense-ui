@@ -6,7 +6,12 @@
 
 本项目最初基于 [DIO12311231/dsh-time-sense](https://github.com/DIO12311231/dsh-time-sense)（原作者：**DIO12311231 / origami**）的 1.0.0 继续维护。v1.1.0 增加了设置页，v1.2.0 把「极简」设为新默认，**v1.3.0 增加了五种注入内容的按轮次调度，并对 Host 与时钟核心做了独立重写**。感谢原作者留下这个基础而好用的插件。
 
-> **当前版本：v1.3.1**（2026-12-22 发布）。本仓库不是 DeepSeek 官方产品；是原项目的后续改版，不代表原作者已恢复维护，也不代表原作者为本仓库背书。
+> **当前版本：v1.3.2**（2026-12-23 发布）。本仓库不是 DeepSeek 官方产品；是原项目的后续改版，不代表原作者已恢复维护，也不代表原作者为本仓库背书。
+
+## v1.3.2 做了什么
+
+- **修复：DSH 重启后设置页可能 HTTP 404**。旧实现在 `apply` 时用 `ctx.get('webServer')` 一次性探测：若这次加载顺序让本插件先于 `webServer` 服务就绪，设置路由就被静默跳过、不再重试（时间注入仍正常，只是设置页打不开）。现在改用 `ctx.inject(['webServer'], …)`，等服务可用后再注册 `/dsh-time-sense/settings`；没有 `webServer` 的 headless 宿主依然照常加载，不阻塞时钟上下文。
+- 新增 `scripts/test-route.mjs`（5 项）：模拟 webServer 迟到时先等待、后注册，无 webServer 时照常加载，路由可响应 `GET`，延迟注册后立即生效。全套测试合计 **90 项**。
 
 ## v1.3.1 做了什么
 
@@ -115,7 +120,7 @@ DSH 只在有序 sections 的名称或文本变化时追加一份完整 runtime-
 
 ## 安装、升级与兼容
 
-- **环境**：`engines.dsh` 要求 `^0.3.0-rc.4`（当前在 Windows 10 x64 + DSH `0.3.0-rc.4` 上验证；其他平台/版本未系统测试）。
+- **环境**：`engines.dsh` 要求 `^0.3.0-rc.4`（当前在 Windows 10 x64 + DSH `0.3.0-rc.4` / `0.3.0-rc.5` 上验证；其他平台/版本未系统测试）。
 - 本包没有 npm 依赖、无需构建、无 install 脚本；`dsh.bundle.patch` 与 `dsh.client` 直接由 DSH 加载。未发布到 npm，使用 GitHub Release 的源码包或本地目录安装。
 - **本地目录**：在 DSH 插件管理中添加本地目录，或调用该 profile 的 `plugin_manager` `action: install_bundle`，`target` 填仓库目录。
 - **升级已有本地安装**：把新文件同步到当前安装链接指向的目录，然后在插件页停用再启用一次（或调用 `set_plugin`）让宿主和客户端重新加载；只改文件不一定立即生效。
@@ -135,13 +140,16 @@ node scripts/test-robustness.mjs
 node scripts/test-cadence.mjs
 node scripts/test-security.mjs
 node scripts/test-preferences.mjs
+node scripts/test-route.mjs
 ```
 
 - **功能 / 迁移 24 项**（`scripts/test-clock.mjs`）：极简默认文本、完整原版逐字一致、标准/自定义、30/15 分钟阈值边界、分钟/秒精度、时区/DST、同分钟去重、时长格式、非法参数 400、HTTP 保存即生效、磁盘 version 3、刷新间隔、总开关、旧默认迁移、旧自定义保留等。
 - **健壮性 32 项**（`scripts/test-robustness.mjs`）：25 种截断/畸形/错类型/越界配置（含 cadence 的 0、越界、小数、null、数组）安全回退并警告；未知字段与原型污染形状不清洗宿主原型；敌意模板只按字面输出不求值；HTTP 坏 JSON/超大请求 400；写盘失败 500 且沿用有效内存设置；有效保存可覆盖损坏文件。
-- **轮次与首步修复 11 项**（`scripts/test-cadence.mjs`）：五项独立轮次、锚点补行、空输出、1–1000 校验、预设重置、v2 设置缺省迁移、缓存随轮次失效、`agent/pre-step` 首份快照、待处理用户记录守卫、坏 cadence 安全回退。
+- **轮次与首步修复 14 项**（`scripts/test-cadence.mjs`）：五项独立轮次、锚点补行、空输出、1–1000 校验、预设重置、v2 设置缺省迁移、缓存随轮次失效、`agent/pre-step` 首份快照、待处理用户记录守卫、坏 cadence 安全回退，以及 1.3.1 的三项用户时钟回归（机主微信来源计入、压缩检查点不吞闲置、首步快照识别机主微信消息）。
 - **安全 9 项**（`scripts/test-security.mjs`）：无依赖/无 install 脚本、Host 无网络/进程执行/eval、Client 仅本机相对 API、Client 模块加载与槽位注册、路由鉴权与请求方法、请求体与字段上限、原型污染、模板不求值、设置路径固定。
 - **更新与偏好保护 6 项**（`scripts/test-preferences.mjs`）：预设不清空附加声明及其轮次；v1.2 设置中的附加声明保留；单字段非法时仅坏字段回退、合法偏好与附加声明保留；保存前生成 `.bak`、主文件损坏时自动读取备份且修复不覆盖好备份；更新版本设置只读保护、POST 409 且原文件不变；「重新载入」重新读盘并识别更新版本。
+- **设置路由时序 5 项**（`scripts/test-route.mjs`）：webServer 迟到时通过 `ctx.inject` 等待并在就绪后注册路由、无 webServer 时时钟上下文照常加载、延迟注册的路由可响应 `GET /dsh-time-sense/settings`。
+- 全套合计 **90 项**（24 + 32 + 14 + 9 + 6 + 5）。
 - 测试均为纯 Node + 假 Cordis 上下文，无新增测试依赖，临时目录在测试结束后清理。
 
 架构概览：

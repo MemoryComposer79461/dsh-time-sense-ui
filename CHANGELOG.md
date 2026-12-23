@@ -1,5 +1,12 @@
 # 更新记录
 
+## 1.3.2 — 设置路由等待 webServer 就绪（2026-12-23）
+
+- **修复：DSH 重启后设置页可能 HTTP 404（`GET /dsh-time-sense/settings`）**。旧实现在 `apply` 时用 `ctx.get('webServer')` 只探测一次：如果 DSH 这次的加载顺序让本插件先于 `webServer` 服务就绪，路由就被静默跳过且不再重试（时间注入仍正常，只是设置页打不开；重载插件可临时恢复）。现在改用 `ctx.inject(['webServer'], …)`，等服务可用后再注册设置路由；没有 `webServer` 的 headless 宿主依然照常加载，不阻塞时钟上下文。
+- 新增 `scripts/test-route.mjs`（5 项回归）：webServer 迟到时等待并由 `ctx.inject` 注册、无 webServer 时时钟上下文照常加载、延迟注册的路由可响应 `GET /dsh-time-sense/settings`、路由定义正确（exact / auth required）。
+- **测试**：`test-clock` 24 + `test-robustness` 32 + `test-cadence` 14 + `test-security` 9 + `test-preferences` 6 + `test-route` 5 = **90 项全部通过**（Node v24.21.0）。
+- **实测**：DSH 0.3.0-rc.5 / Windows：重启后旧 1.3.1 曾 404，重载恢复；装 1.3.2 后设置路由正常注册（匿名 GET → 401，登录态下设置页可用）。
+
 ## 1.3.1 — 用户时钟与闲置边界修复（2026-12-22）
 
 - **修复：压缩续接后的首条真实消息不再漏掉「此前已闲置」**。会话压缩检查点、运行时上下文等合成 `user/message` 不再推进 `lastActivityAt`；活动时间只由真实用户消息、Agent 回复与工具结果推进。此前隔夜约 9h30m 的闲置会被 09:01:29.385 的 `compact-checkpoint` 重置为约 1.4 秒，导致阈值判断失败。

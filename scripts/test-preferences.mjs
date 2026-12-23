@@ -34,7 +34,10 @@ async function harness(dir) {
     systemPrompt: { context: (def) => { contextDef = def; return () => {} } },
     on: (name, handler) => { if (name === 'agent/pre-step') preStep = handler; return () => {} },
     effect: (fn) => { const d = fn(); return typeof d === 'function' ? d : () => {} },
-    get: (key) => key === 'webServer' ? { register: (def) => { routeDef = def; return () => {} } } : undefined,
+    inject: (deps, cb) => {
+      if (deps.includes('webServer')) cb({ ...ctx, webServer: { register: (def) => { routeDef = def; return () => {} } } })
+      return () => {}
+    },
   }
   await host.apply(ctx, baseConfig)
   assert.ok(contextDef && routeDef && preStep)

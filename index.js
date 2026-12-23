@@ -279,9 +279,13 @@ export async function apply(ctx, config = {}) {
     },
   }), 'time-sense: runtime context')
 
-  const webServer = ctx.get('webServer')
-  if (webServer !== undefined) {
-    ctx.effect(() => webServer.register({
+  // webServer is optional (headless hosts may not provide it) and it is not
+  // guaranteed to exist when this plugin applies: after a DSH restart the
+  // loader may start us before its provider does. ctx.inject keeps this child
+  // plugin pending until webServer is ready, so the route is registered then
+  // instead of being silently skipped forever by a one-shot ctx.get() probe.
+  ctx.inject(['webServer'], (webCtx) => {
+    webCtx.effect(() => webCtx.webServer.register({
       kind: 'exact',
       path: SETTINGS_ROUTE,
       auth: 'required',
@@ -341,7 +345,7 @@ export async function apply(ctx, config = {}) {
         }
       },
     }), 'time-sense: settings route')
-  }
+  })
 
   ctx.logger?.info?.(
     `time-sense: clock context active (zone ${effectiveZone(current.timeZone)}, `

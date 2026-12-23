@@ -19,7 +19,7 @@ try {
   // Static surface: no third-party runtime dependencies, install scripts, network, process execution, or eval.
   const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
   assert.equal(pkg.name, 'dsh-time-sense-ui')
-  assert.equal(pkg.version, '1.3.1')
+  assert.equal(pkg.version, '1.3.2')
   for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'scripts']) {
     assert.equal(pkg[field], undefined, `unexpected package field: ${field}`)
   }
@@ -105,7 +105,10 @@ try {
       systemPrompt: { context: (def) => { contextDef = def; return () => {} } },
       on: (name, handler) => { if (name === 'agent/pre-step') preStep = handler; return () => {} },
       effect: (fn) => { const d = fn(); return typeof d === 'function' ? d : () => {} },
-      get: (key) => key === 'webServer' ? { register: (def) => { routeDef = def; return () => {} } } : undefined,
+      inject: (deps, cb) => {
+        if (deps.includes('webServer')) cb({ ...ctx, webServer: { register: (def) => { routeDef = def; return () => {} } } })
+        return () => {}
+      },
     }
     await host.apply(ctx, { refreshIntervalMs: 600000, timeZone: 'Asia/Shanghai' })
     assert.ok(contextDef && routeDef && preStep)

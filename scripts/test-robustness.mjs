@@ -41,7 +41,10 @@ async function harness(label, fileContent) {
     systemPrompt: { context: (def) => { textFn = def.text; return () => {} } },
     on: (name, handler) => { if (name === 'agent/pre-step') preStepHandler = handler; return () => {} },
     effect: (fn) => { const d = fn(); return typeof d === 'function' ? d : () => {} },
-    get: (key) => key === 'webServer' ? { register: (def) => { route = def; return () => {} } } : undefined,
+    inject: (deps, cb) => {
+      if (deps.includes('webServer')) cb({ ...ctx, webServer: { register: (def) => { route = def; return () => {} } } })
+      return () => {}
+    },
   }
   await mod.apply(ctx, { refreshIntervalMs: 600000, timeZone: 'Asia/Shanghai' })
   return { dir, logs, text: () => textFn({ agent: { session: {} } }), route, preStepHandler }
