@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import {
   CADENCE_KEYS, CONTEXT_NAME, CONTEXT_ORDER, MAX_REFRESH_INTERVAL_MS, MAX_TURN_EVERY,
   PRESETS, SETTINGS_VERSION, TEMPLATE_FIELDS, applyEvent, applyPreset, baselineSettings,
-  effectiveZone, initialState, normalizeSettings, renderReading, withPendingUser,
+  effectiveZone, initialState, isGenuineUserSource, normalizeSettings, renderReading, withPendingUser,
 } from './lib/clock.js'
 
 export const name = 'time-sense'
@@ -214,7 +214,9 @@ export async function apply(ctx, config = {}) {
 
   const projection = await ctx.sessionProjections.register({
     key: 'timeSense',
-    stateVersion: 3,
+    // v4: user-clock fold semantics changed (owner WeChat counts; synthetic
+    // user/message contexts no longer advance activity), so discard cached v3 folds.
+    stateVersion: 4,
     stateSchema: { parse: (value) => value },
     init: (header) => initialState(header),
     apply: (state, event) => applyEvent(state, event),
@@ -233,7 +235,7 @@ export async function apply(ctx, config = {}) {
       return decision
     }
     const messages = Array.isArray(decision?.messages) ? decision.messages : []
-    if (messages.some((message) => message?.source?.kind === 'user')) {
+    if (messages.some((message) => isGenuineUserSource(message?.source))) {
       pendingUsers.set(agent, { turn: step?.turn, at: Date.now() })
     } else {
       pendingUsers.delete(agent)

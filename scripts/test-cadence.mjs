@@ -11,7 +11,7 @@ const clock = await import(pathToFileURL(join(pkgDir, 'lib', 'clock.js')).href)
 const host = await import(pathToFileURL(join(pkgDir, 'index.js')).href)
 const {
   CADENCE_KEYS, MAX_TURN_EVERY, SETTINGS_VERSION, applyEvent, applyPreset,
-  baselineSettings, effectiveZone, formatDuration, initialState, normalizeSettings,
+  baselineSettings, effectiveZone, formatDuration, initialState, isGenuineUserSource, normalizeSettings,
   renderReading, turnIsDue, withPendingUser,
 } = clock
 
@@ -318,6 +318,81 @@ const markers = (text) => text ? text.split('\n').map((line) => line.split(' ')[
   check('bad-stored-cadence-safe-fallback')
 }
 
+// 12. Genuine user sources: native user and only the master's bridged WeChat message.
+{
+  const t0 = Date.parse('2026-12-17T10:00:00Z')
+  const ownerMsg = { kind: 'wechat', fromMaster: true, sender: 'wxid_owner' }
+  const familyMsg = { kind: 'wechat', fromMaster: false, sender: 'wxid_family' }
+  assert.equal(isGenuineUserSource({ kind: 'user' }), true)
+  assert.equal(isGenuineUserSource(ownerMsg), true)
+  assert.equal(isGenuineUserSource(familyMsg), false)
+  assert.equal(isGenuineUserSource({ kind: 'wechat' }), false)
+  assert.equal(isGenuineUserSource({ kind: 'wechat', fromMaster: 'true' }), false)
+  assert.equal(isGenuineUserSource(null), false)
+
+  // A session whose first real message arrives from the owner over WeChat.
+  let s = initialState({ createdAt: t0 - 5000 })
+  s = applyEvent(s, { type: 'turn/start', time: t0, data: { turn: 1 } })
+  const ownedAt = t0 + 1000
+  s = applyEvent(s, { type: 'user/message', time: ownedAt, data: { source: ownerMsg } })
+  assert.equal(s.firstUserAt, ownedAt)
+  assert.equal(s.lastUserAt, ownedAt)
+  assert.equal(s.activityBeforeLastUserAt, null)
+  assert.equal(s.lastActivityAt, ownedAt)
+  s = applyEvent(s, { type: 'assistant/message', time: t0 + 60_000 })
+  assert.equal(s.lastActivityAt, t0 + 60_000)
+
+  // Another WeChat speaker or a synthetic context must leave every clock intact.
+  const frozen = s
+  for (const source of [familyMsg, { kind: 'schedule' }, { kind: 'runtime-context' }, { kind: 'time-context' }, { kind: 'compact-checkpoint' }]) {
+    s = applyEvent(s, { type: 'user/message', time: t0 + 3_600_000, data: { source } })
+    assert.equal(s, frozen, `ignored source ${JSON.stringify(source)} must not change state`)
+  }
+  check('genuine-user-sources-only-owner-wechat')
+}
+
+// 13. Regression: the 2026-12-22 morning compaction checkpoint must not erase the overnight idle gap.
+{
+  const t0 = Date.parse('2026-12-21T15:20:00Z')
+  const lastNightAssistant = Date.parse('2026-12-21T15:31:34.625Z')
+  const checkpoint = Date.parse('2026-12-22T01:01:29.385Z')
+  const morningUser = Date.parse('2026-12-22T01:01:30.799Z')
+  let s = initialState({ createdAt: t0 })
+  s = applyEvent(s, { type: 'turn/start', time: t0, data: { turn: 1 } })
+  s = applyEvent(s, { type: 'user/message', time: t0 + 1000, data: { source: { kind: 'user' } } })
+  s = applyEvent(s, { type: 'assistant/message', time: lastNightAssistant })
+  s = applyEvent(s, { type: 'turn/start', time: Date.parse('2026-12-22T01:01:07.353Z'), data: { turn: 2 } })
+  s = applyEvent(s, { type: 'user/message', time: checkpoint, data: { source: { kind: 'compact-checkpoint' } } })
+  s = applyEvent(s, { type: 'user/message', time: morningUser, data: { source: { kind: 'user' } } })
+  assert.equal(s.lastUserAt, morningUser)
+  assert.equal(s.activityBeforeLastUserAt, lastNightAssistant)
+  assert.equal(s.lastActivityAt, morningUser)
+  const s60 = custom({}, { timePrecision: 'minute', idleThresholdMinutes: 60 })
+  const reading = renderReading(morningUser + 800, s, s60)
+  assert.match(reading, /IDLE 9h 29m/, 'the overnight idle gap survives the compaction checkpoint')
+  check('compaction-checkpoint-keeps-overnight-idle')
+}
+
+// 14. First-step handoff also recognises the owner's bridged WeChat message.
+{
+  const full = { ...applyPreset('full', base), timeZone: 'Asia/Shanghai', refreshIntervalMs: 600000 }
+  const h = await harness(null, full)
+  const agent = { session: {} }
+  let s = initialState({ createdAt: now - 20 * 60_000 })
+  s = applyEvent(s, { type: 'turn/start', time: now - 20 * 60_000, data: { turn: 1 } })
+  s = applyEvent(s, { type: 'user/message', time: now - 10 * 60_000, data: { source: { kind: 'user' } } })
+  s = applyEvent(s, { type: 'assistant/message', time: now - 2 * 60_000 })
+  s = applyEvent(s, { type: 'turn/start', time: now, data: { turn: 2 } })
+  h.state = s
+  const owner = { role: 'user', id: 'owner-wechat', content: [{ type: 'text', text: 'from phone' }], source: { kind: 'wechat', fromMaster: true, sender: 'wxid_owner' } }
+  const decision = await h.preStep({ agent, turn: 2, signal: { aborted: false } }, async () => ({ kind: 'enter', messages: [owner] }))
+  assert.equal(decision.messages.length, 1)
+  const reading = h.contextDef.text({ agent })
+  assert.match(reading, /Latest user message: 21:01:05; 0s before the sample\./)
+  assert.match(reading, /Idle before that message: 2m \(previous activity at 20:59:05\)\./)
+  check('pre-step-owner-wechat-first-snapshot')
+}
+
 Date.now = realNow
 for (const dir of tempDirs) {
   const prefix = join(tmpdir(), 'time-sense-cadence-')
@@ -347,7 +422,7 @@ async function harness(dir, initialSettings) {
   }
   await host.apply(ctx, { refreshIntervalMs: 600000, timeZone: 'Asia/Shanghai' })
   assert.ok(contextDef && routeDef && preStep && projectionDef)
-  assert.equal(projectionDef.stateVersion, 3)
+  assert.equal(projectionDef.stateVersion, 4)
   const box = {
     get state() { return state }, set state(value) { state = value },
     contextDef, routeDef: routeDef, preStep, logs, projectionDef, home,

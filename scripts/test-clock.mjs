@@ -21,10 +21,11 @@ let state = initialState({ createdAt: now - 10_000_000 })
 const feed = (type, time, extra = {}) => { state = applyEvent(state, { type, time, ...extra }) }
 feed('user/message', Date.parse('2026-12-17T10:00:38Z'), { data: { source: { kind: 'user' } } })
 feed('assistant/message', Date.parse('2026-12-17T10:01:00Z'))
-// Non-user-sourced message advances activity only; it must not masquerade as a user turn.
+// Synthetic non-user-sourced message must not advance activity or masquerade as a user turn.
 feed('user/message', Date.parse('2026-12-17T11:00:00Z'), { data: { source: { kind: 'system' } } })
 assert.equal(state.firstUserAt, Date.parse('2026-12-17T10:00:38Z'))
 assert.equal(state.lastUserAt, Date.parse('2026-12-17T10:00:38Z'))
+assert.equal(state.lastActivityAt, Date.parse('2026-12-17T10:01:00Z'))
 assert.equal(state.activityBeforeLastUserAt, null)
 feed('tool/result', Date.parse('2026-12-17T12:56:09Z'))
 feed('user/message', Date.parse('2026-12-17T13:01:01Z'), { data: { source: { kind: 'user' } } })

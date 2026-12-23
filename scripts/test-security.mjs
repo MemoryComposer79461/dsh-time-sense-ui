@@ -19,7 +19,7 @@ try {
   // Static surface: no third-party runtime dependencies, install scripts, network, process execution, or eval.
   const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
   assert.equal(pkg.name, 'dsh-time-sense-ui')
-  assert.equal(pkg.version, '1.3.0')
+  assert.equal(pkg.version, '1.3.1')
   for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'scripts']) {
     assert.equal(pkg[field], undefined, `unexpected package field: ${field}`)
   }

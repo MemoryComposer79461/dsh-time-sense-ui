@@ -1,5 +1,12 @@
 # 更新记录
 
+## 1.3.1 — 用户时钟与闲置边界修复（2026-12-22）
+
+- **修复：压缩续接后的首条真实消息不再漏掉「此前已闲置」**。会话压缩检查点、运行时上下文等合成 `user/message` 不再推进 `lastActivityAt`；活动时间只由真实用户消息、Agent 回复与工具结果推进。此前隔夜约 9h30m 的闲置会被 09:01:29.385 的 `compact-checkpoint` 重置为约 1.4 秒，导致阈值判断失败。
+- **修复：机主经微信桥接发来的消息重新计入用户时钟**。`lib/clock.js` 新增 `isGenuineUserSource`：除原生 `source.kind === 'user'`，也接受 `source.kind === 'wechat' && source.fromMaster === true`。仅此范围内的消息进入 `firstUserAt` / `lastUserAt` 并参与首步 pending-user 捕获；其他微信说话人（`fromMaster: false` 或缺失）、`schedule`、合成上下文仍不计入，避免把家人/群聊/系统注入误当成机主。
+- **投影 `stateVersion` 3 → 4**：折叠语义改变，旧缓存自动丢弃并按新规则重放；设置文件格式仍为 `version: 3`，不迁移、不清空用户偏好。
+- **测试**：`test-cadence` 增加 3 项回归（共 14 项）：仅机主/原生用户来源计入、压缩检查点不吞掉实测的隔夜 9h29m 闲置、首步快照识别机主微信消息。全套 85 项通过（24 + 32 + 14 + 9 + 6）。
+
 ## 1.3.0 — 按轮次调度、偏好保护与发布整理（2026-12-21）
 
 - **五种注入内容可按轮次调度**：自定义模式的 `header`、`conversationAge`、`latestUser`、`idleBefore`、`customNote` 均可独立设置 `cadence`（每 N 轮注入一次，N 为 1–1000 的整数，1 为每轮）。
