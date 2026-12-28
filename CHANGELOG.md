@@ -1,5 +1,12 @@
 # 更新记录
 
+## 1.3.3 — 适配 DSH 0.4.0-rc.1（2026-12-28）
+
+- **兼容范围**：`engines.dsh` 由 `^0.3.0-rc.4` 放宽为 `^0.3.0-rc.4 || ^0.4.0-rc.1`，同时支持 DSH 0.3.x 与 0.4.x（0.4.0-rc.1 为本轮实机验证基线；0.3.x 沿用 1.3.2 的既有验收记录）。
+- **0.4.0 核对结果**：所用 `sessionProjections.register`、`systemPrompt.context`、`agent/pre-step`（`{ prepend: true }`）、`ctx.inject(['webServer'])` + `webServer.register`、客户端 `settings.section` 槽位在 0.4.0-rc.1 中均存在且签名兼容，Host/Client 代码无需改动。
+- **实机验证（Windows + DSH 0.4.0-rc.1）**：插件行 `fiberPhase=active`；运行时上下文快照中出现 `time-sense` 段（`现在 2026-12-28 18:28（Asia/Shanghai，UTC+08:00）。`）；会话投影缓存已写入 `timeSense`（stateVersion 4）状态；`settings.section` 槽位出现 `id=time-sense`（active）；匿名 `GET /dsh-time-sense/settings` 返回 401（路由已注册且要求登录）。
+- **测试**：`test-security` 版本断言更新为 1.3.3；全套 90 项回归通过（Node v26.15.1）。
+
 ## 1.3.2 — 设置路由等待 webServer 就绪（2026-12-23）
 
 - **修复：DSH 重启后设置页可能 HTTP 404（`GET /dsh-time-sense/settings`）**。旧实现在 `apply` 时用 `ctx.get('webServer')` 只探测一次：如果 DSH 这次的加载顺序让本插件先于 `webServer` 服务就绪，路由就被静默跳过且不再重试（时间注入仍正常，只是设置页打不开；重载插件可临时恢复）。现在改用 `ctx.inject(['webServer'], …)`，等服务可用后再注册设置路由；没有 `webServer` 的 headless 宿主依然照常加载，不阻塞时钟上下文。

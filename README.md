@@ -6,7 +6,12 @@
 
 本项目最初基于 [DIO12311231/dsh-time-sense](https://github.com/DIO12311231/dsh-time-sense)（原作者：**DIO12311231 / origami**）的 1.0.0 继续维护。v1.1.0 增加了设置页，v1.2.0 把「极简」设为新默认，**v1.3.0 增加了五种注入内容的按轮次调度，并对 Host 与时钟核心做了独立重写**。感谢原作者留下这个基础而好用的插件。
 
-> **当前版本：v1.3.2**（2026-12-23 发布）。本仓库不是 DeepSeek 官方产品；是原项目的后续改版，不代表原作者已恢复维护，也不代表原作者为本仓库背书。
+> **当前版本：v1.3.3**（2026-12-28 发布）。本仓库不是 DeepSeek 官方产品；是原项目的后续改版，不代表原作者已恢复维护，也不代表原作者为本仓库背书。
+
+## v1.3.3 做了什么
+
+- **适配 DSH 0.4.0-rc.1（同时兼容 0.3.x）**：`engines.dsh` 改为 `^0.3.0-rc.4 || ^0.4.0-rc.1`。0.4.0 中时间注入、会话投影、设置路由与设置页槽位所用 API 均保持兼容，Host/Client 无需改动代码。
+- **实机验证（Windows + DSH 0.4.0-rc.1）**：启动后时间段落入运行时上下文；`settings.section` 中注册了「时间感知」；匿名访问设置路由返回 401；全套 90 项测试通过。
 
 ## v1.3.2 做了什么
 
@@ -120,7 +125,7 @@ DSH 只在有序 sections 的名称或文本变化时追加一份完整 runtime-
 
 ## 安装、升级与兼容
 
-- **环境**：`engines.dsh` 要求 `^0.3.0-rc.4`（当前在 Windows 10 x64 + DSH `0.3.0-rc.4` / `0.3.0-rc.5` 上验证；其他平台/版本未系统测试）。
+- **环境**：`engines.dsh` 要求 `^0.3.0-rc.4 || ^0.4.0-rc.1`（已在 Windows x64 + DSH `0.3.0-rc.4` / `0.3.0-rc.5` / `0.4.0-rc.1` 上验证；其他平台/版本未系统测试）。
 - 本包没有 npm 依赖、无需构建、无 install 脚本；`dsh.bundle.patch` 与 `dsh.client` 直接由 DSH 加载。未发布到 npm，使用 GitHub Release 的源码包或本地目录安装。
 - **本地目录**：在 DSH 插件管理中添加本地目录，或调用该 profile 的 `plugin_manager` `action: install_bundle`，`target` 填仓库目录。
 - **升级已有本地安装**：把新文件同步到当前安装链接指向的目录，然后在插件页停用再启用一次（或调用 `set_plugin`）让宿主和客户端重新加载；只改文件不一定立即生效。
@@ -169,7 +174,7 @@ node scripts/test-route.mjs
 
 ## 已知限制
 
-- 针对 DSH `0.3.0-rc.4` 的 `systemPrompt.context`、`agent/pre-step`、`settings.section` 与 WebServer API 编写；`engines.dsh` 只允许 0.3.x，未来 DSH 接口变化仍需适配。
+- 针对 DSH `0.3.0-rc.4` 的 `systemPrompt.context`、`agent/pre-step`、`settings.section` 与 WebServer API 编写；1.3.3 已核对并实机验证 DSH `0.4.0-rc.1` 兼容（`engines.dsh` 覆盖 0.3.x 与 0.4.x）；未来 DSH 接口变化仍需适配。
 - 轮次采用 DSH 的 turn 编号；自动续轮会消耗槽位，没有模型调用的被拒绝 turn 也会消耗槽位。
 - 固定槽位调度下，条件不满足（如闲置阈值未到）时该轮不会补发，只会等下一个周期。
 - 未做长时间运行、多用户压力测试，也未对全部平台/版本做回归。
